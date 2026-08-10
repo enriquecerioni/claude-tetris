@@ -53,9 +53,25 @@
 
     <div id="overlay" class="overlay hidden">
       <div class="overlay-box" id="gameover-box">
-        <p id="overlay-title">GAME OVER</p>
+        <p id="overlay-title">TETRIS</p>
         <p id="overlay-score"></p>
-        <button id="restart-btn">Reiniciar</button>
+
+        <div id="name-entry" class="name-entry hidden">
+          <input id="player-name" maxlength="12" placeholder="Tu nombre" autocomplete="off" />
+          <button id="save-record-btn">Guardar</button>
+        </div>
+
+        <div class="records-box">
+          <span class="label">TOP 5</span>
+          <ol id="records-list"></ol>
+          <p class="records-stats">
+            Mejor combo: <span id="best-combo">0</span> ·
+            Máx. líneas de una: <span id="best-lines">0</span>
+          </p>
+          <button id="reset-records-btn">Resetear records</button>
+        </div>
+
+        <button id="restart-btn">Jugar</button>
       </div>
 
       <div class="overlay-box pause-box hidden" id="pause-box">
