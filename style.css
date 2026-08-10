@@ -236,3 +236,35 @@ kbd {
 #restart-btn:hover {
   background: var(--restart-hover);
 }
+
+/* ---- Skins ---- */
+#skin-select {
+  background: var(--kbd-bg);
+  color: var(--text-color);
+  border: 1px solid var(--kbd-border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+#skin-select:focus {
+  outline: 1px solid var(--value-color);
+}
+
+:root.skin-neon #board,
+:root.skin-neon #next-canvas {
+  background: #000000;
+  box-shadow: 0 0 30px rgba(0, 229, 255, 0.15);
+}
+
+:root.skin-pastel #board,
+:root.skin-pastel #next-canvas {
+  background: #fdf6f0;
+}
+
+:root.skin-pixel #board,
+:root.skin-pixel #next-canvas {
+  image-rendering: pixelated;
+}
