@@ -30,6 +30,16 @@ const PIECES = [
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
 
+const SKIN_PALETTES = {
+  retro: COLORS,
+  neon: [null, '#00fff2', '#faff00', '#ff00e6', '#00ff66', '#ff2d55', '#4d6bff', '#ff9500', '#ffffff'],
+  pastel: [null, '#a8dadc', '#ffe8a3', '#d8bfd8', '#b5ead7', '#ffb7b2', '#c7ceea', '#ffdac1', '#e2d6f3'],
+  pixelart: COLORS,
+};
+
+let currentSkin = 'retro';
+let skinColors = SKIN_PALETTES.retro;
+
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
@@ -42,12 +52,24 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeToggle = document.getElementById('theme-toggle');
+const skinSelect = document.getElementById('skin-select');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
 
 function applyTheme(isLight) {
   document.documentElement.classList.toggle('light', isLight);
   themeToggle.checked = isLight;
+}
+
+function applySkin(skin, { redraw = true } = {}) {
+  currentSkin = SKIN_PALETTES[skin] ? skin : 'retro';
+  skinColors = SKIN_PALETTES[currentSkin];
+  document.documentElement.dataset.skin = currentSkin;
+  skinSelect.value = currentSkin;
+  if (redraw) {
+    draw();
+    drawNext();
+  }
 }
 
 function gridLineColor() {
@@ -168,16 +190,84 @@ function updateHUD() {
   levelEl.textContent = level;
 }
 
-function drawBlock(context, x, y, colorIndex, size, alpha) {
-  if (!colorIndex) return;
-  const color = COLORS[colorIndex];
+function drawBlockRetro(context, x, y, colorIndex, size, alpha) {
+  const color = skinColors[colorIndex];
   context.globalAlpha = alpha ?? 1;
   context.fillStyle = color;
   context.fillRect(x * size + 1, y * size + 1, size - 2, size - 2);
-  // highlight
   context.fillStyle = 'rgba(255,255,255,0.12)';
   context.fillRect(x * size + 1, y * size + 1, size - 2, 4);
   context.globalAlpha = 1;
+}
+
+function drawBlockNeon(context, x, y, colorIndex, size, alpha) {
+  const color = skinColors[colorIndex];
+  context.save();
+  context.globalAlpha = alpha ?? 1;
+  context.shadowBlur = 14;
+  context.shadowColor = color;
+  context.fillStyle = color;
+  context.fillRect(x * size + 3, y * size + 3, size - 6, size - 6);
+  context.shadowBlur = 0;
+  context.strokeStyle = color;
+  context.lineWidth = 1;
+  context.strokeRect(x * size + 3.5, y * size + 3.5, size - 7, size - 7);
+  context.restore();
+}
+
+function drawBlockPastel(context, x, y, colorIndex, size, alpha) {
+  const color = skinColors[colorIndex];
+  const bx = x * size + 2, by = y * size + 2, bw = size - 4, bh = size - 4, r = 6;
+  context.save();
+  context.globalAlpha = alpha ?? 1;
+  context.beginPath();
+  if (context.roundRect) {
+    context.roundRect(bx, by, bw, bh, r);
+  } else {
+    context.moveTo(bx + r, by);
+    context.arcTo(bx + bw, by, bx + bw, by + bh, r);
+    context.arcTo(bx + bw, by + bh, bx, by + bh, r);
+    context.arcTo(bx, by + bh, bx, by, r);
+    context.arcTo(bx, by, bx + bw, by, r);
+    context.closePath();
+  }
+  context.fillStyle = color;
+  context.fill();
+  context.restore();
+}
+
+function drawBlockPixel(context, x, y, colorIndex, size, alpha) {
+  const color = skinColors[colorIndex];
+  const bx = x * size + 1, by = y * size + 1, bw = size - 2, bh = size - 2;
+  context.save();
+  context.globalAlpha = alpha ?? 1;
+  context.fillStyle = color;
+  context.fillRect(bx, by, bw, bh);
+  const px = Math.max(2, Math.floor(size / 6));
+  for (let ry = 0; ry * px < bh; ry++) {
+    for (let rx = 0; rx * px < bw; rx++) {
+      context.fillStyle = (rx + ry) % 2 === 0 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.10)';
+      const w = Math.min(px, bw - rx * px);
+      const h = Math.min(px, bh - ry * px);
+      context.fillRect(bx + rx * px, by + ry * px, w, h);
+    }
+  }
+  context.strokeStyle = 'rgba(0,0,0,0.35)';
+  context.lineWidth = 1;
+  context.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+  context.restore();
+}
+
+const SKIN_DRAWERS = {
+  retro: drawBlockRetro,
+  neon: drawBlockNeon,
+  pastel: drawBlockPastel,
+  pixelart: drawBlockPixel,
+};
+
+function drawBlock(context, x, y, colorIndex, size, alpha) {
+  if (!colorIndex) return;
+  SKIN_DRAWERS[currentSkin](context, x, y, colorIndex, size, alpha);
 }
 
 function drawGrid() {
@@ -322,5 +412,11 @@ themeToggle.addEventListener('change', () => {
   drawNext();
 });
 
+skinSelect.addEventListener('change', () => {
+  applySkin(skinSelect.value);
+  localStorage.setItem('skin', currentSkin);
+});
+
 applyTheme(localStorage.getItem('theme') === 'light');
+applySkin(localStorage.getItem('skin') || 'retro', { redraw: false });
 init();

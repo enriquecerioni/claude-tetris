@@ -156,6 +156,30 @@ body {
   transform: translateX(18px);
 }
 
+/* ---- Selector de skin ---- */
+#skin-select {
+  background: var(--kbd-bg);
+  border: 1px solid var(--kbd-border);
+  border-radius: 4px;
+  color: var(--text-color);
+  font-size: 12px;
+  padding: 5px 6px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* ---- Overrides por skin ---- */
+:root[data-skin="neon"] #board,
+:root[data-skin="neon"] #next-canvas {
+  background: #000000;
+  box-shadow: 0 0 30px rgba(0, 255, 240, 0.25);
+}
+
+:root[data-skin="pastel"] #board,
+:root[data-skin="pastel"] #next-canvas {
+  border-radius: 14px;
+}
+
 /* ---- Controles ---- */
 .controls ul {
   list-style: none;
