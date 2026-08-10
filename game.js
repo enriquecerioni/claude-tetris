@@ -30,6 +30,10 @@ const PIECES = [
 
 const LINE_SCORES = [0, 100, 300, 500, 800];
 
+const HS_KEY = 'tetris.highscores';
+const HS_MAX_ENTRIES = 5;
+const HS_NAME_MAXLEN = 12;
+
 const canvas = document.getElementById('board');
 const ctx = canvas.getContext('2d');
 const nextCanvas = document.getElementById('next-canvas');
@@ -42,8 +46,20 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayScore = document.getElementById('overlay-score');
 const restartBtn = document.getElementById('restart-btn');
 const themeToggle = document.getElementById('theme-toggle');
+const startScreen = document.getElementById('start-screen');
+const hsPlayBtn = document.getElementById('hs-play-btn');
+const hsResetBtnStart = document.getElementById('hs-reset-btn-start');
+const hsTbodyStart = document.getElementById('hs-tbody-start');
+const hsStatsStart = document.getElementById('hs-stats-start');
+const hsEntryForm = document.getElementById('hs-entry-form');
+const hsNameInput = document.getElementById('hs-name-input');
+const hsSaveBtn = document.getElementById('hs-save-btn');
+const hsTbody = document.getElementById('hs-tbody');
+const hsStats = document.getElementById('hs-stats');
+const hsResetBtn = document.getElementById('hs-reset-btn');
 
 let board, current, next, score, lines, level, paused, gameOver, lastTime, dropAccum, dropInterval, animId;
+let combo, maxCombo, maxLinesCleared;
 
 function applyTheme(isLight) {
   document.documentElement.classList.toggle('light', isLight);
@@ -120,7 +136,12 @@ function clearLines() {
     score += (LINE_SCORES[cleared] || 0) * level;
     level = Math.floor(lines / 10) + 1;
     dropInterval = Math.max(100, 1000 - (level - 1) * 90);
+    combo++;
+    if (combo > maxCombo) maxCombo = combo;
+    if (cleared > maxLinesCleared) maxLinesCleared = cleared;
     updateHUD();
+  } else {
+    combo = 0;
   }
 }
 
@@ -230,11 +251,138 @@ function drawNext() {
       drawBlock(nextCtx, offX + c, offY + r, shape[r][c], NB);
 }
 
+function loadHighscores() {
+  try {
+    const raw = localStorage.getItem(HS_KEY);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(e => e && typeof e.score === 'number' && typeof e.name === 'string');
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveHighscoresList(list) {
+  try {
+    localStorage.setItem(HS_KEY, JSON.stringify(list));
+  } catch (e) {
+    // ignore quota / serialization errors
+  }
+}
+
+function qualifiesForHighscore(s) {
+  const list = loadHighscores();
+  if (list.length < HS_MAX_ENTRIES) return true;
+  return s > list[list.length - 1].score;
+}
+
+function insertHighscore(entry) {
+  const list = loadHighscores();
+  list.push(entry);
+  list.sort((a, b) => b.score - a.score);
+  list.splice(HS_MAX_ENTRIES);
+  saveHighscoresList(list);
+  return list;
+}
+
+function resetHighscoresData() {
+  try {
+    localStorage.removeItem(HS_KEY);
+  } catch (e) {
+    // ignore
+  }
+}
+
+function renderHighscoreTable(tbody, highlightEntry) {
+  tbody.textContent = '';
+  const list = loadHighscores();
+  if (list.length === 0) {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = 3;
+    td.textContent = 'Sin puntuaciones aún';
+    td.className = 'hs-empty';
+    tr.appendChild(td);
+    tbody.appendChild(tr);
+    return;
+  }
+  list.forEach((entry, i) => {
+    const tr = document.createElement('tr');
+    if (
+      highlightEntry &&
+      entry.date === highlightEntry.date &&
+      entry.score === highlightEntry.score &&
+      entry.name === highlightEntry.name
+    ) {
+      tr.classList.add('hs-highlight');
+    }
+    const rankTd = document.createElement('td');
+    rankTd.textContent = String(i + 1);
+    const nameTd = document.createElement('td');
+    nameTd.textContent = entry.name;
+    const scoreTd = document.createElement('td');
+    scoreTd.textContent = entry.score.toLocaleString();
+    tr.appendChild(rankTd);
+    tr.appendChild(nameTd);
+    tr.appendChild(scoreTd);
+    tbody.appendChild(tr);
+  });
+}
+
+function renderHighscoreStats(container) {
+  container.textContent = '';
+  const list = loadHighscores();
+  const bestCombo = list.reduce((m, e) => Math.max(m, e.maxCombo || 0), 0);
+  const bestLines = list.reduce((m, e) => Math.max(m, e.maxLines || 0), 0);
+  const comboSpan = document.createElement('span');
+  comboSpan.textContent = `Mejor combo: ${bestCombo}`;
+  const linesSpan = document.createElement('span');
+  linesSpan.textContent = `Máx. líneas de una: ${bestLines}`;
+  container.appendChild(comboSpan);
+  container.appendChild(linesSpan);
+}
+
+function renderRunStats(container, comboVal, linesVal) {
+  container.textContent = '';
+  const comboSpan = document.createElement('span');
+  comboSpan.textContent = `Combo máx: ${comboVal}`;
+  const linesSpan = document.createElement('span');
+  linesSpan.textContent = `Líneas máx: ${linesVal}`;
+  container.appendChild(comboSpan);
+  container.appendChild(linesSpan);
+}
+
+function saveHighscoreEntry() {
+  let name = hsNameInput.value.trim();
+  if (!name) name = 'Jugador';
+  name = name.slice(0, HS_NAME_MAXLEN);
+  const entry = {
+    name,
+    score,
+    lines,
+    level,
+    maxCombo,
+    maxLines: maxLinesCleared,
+    date: Date.now(),
+  };
+  insertHighscore(entry);
+  hsEntryForm.classList.add('hidden');
+  renderHighscoreTable(hsTbody, entry);
+}
+
 function endGame() {
   gameOver = true;
   cancelAnimationFrame(animId);
   overlayTitle.textContent = 'GAME OVER';
   overlayScore.textContent = `Puntuación: ${score.toLocaleString()}`;
+  renderRunStats(hsStats, maxCombo, maxLinesCleared);
+  if (qualifiesForHighscore(score)) {
+    hsEntryForm.classList.remove('hidden');
+    hsNameInput.value = '';
+  } else {
+    hsEntryForm.classList.add('hidden');
+  }
+  renderHighscoreTable(hsTbody, null);
   overlay.classList.remove('hidden');
 }
 
@@ -279,6 +427,10 @@ function init() {
   dropInterval = 1000;
   dropAccum = 0;
   lastTime = performance.now();
+  combo = 0;
+  maxCombo = 0;
+  maxLinesCleared = 0;
+  hsEntryForm.classList.add('hidden');
   next = randomPiece();
   spawn();
   updateHUD();
@@ -322,5 +474,30 @@ themeToggle.addEventListener('change', () => {
   drawNext();
 });
 
+hsSaveBtn.addEventListener('click', saveHighscoreEntry);
+
+hsNameInput.addEventListener('keydown', e => {
+  if (e.code === 'Enter') saveHighscoreEntry();
+});
+
+function refreshStartScreenHighscores() {
+  renderHighscoreTable(hsTbodyStart, null);
+  renderHighscoreStats(hsStatsStart);
+}
+
+function handleResetHighscores() {
+  resetHighscoresData();
+  renderHighscoreTable(hsTbody, null);
+  refreshStartScreenHighscores();
+}
+
+hsResetBtn.addEventListener('click', handleResetHighscores);
+hsResetBtnStart.addEventListener('click', handleResetHighscores);
+
+hsPlayBtn.addEventListener('click', () => {
+  startScreen.classList.add('hidden');
+  init();
+});
+
 applyTheme(localStorage.getItem('theme') === 'light');
-init();
+refreshStartScreenHighscores();
